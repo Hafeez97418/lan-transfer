@@ -1,0 +1,64 @@
+• GET /api/transfers
+example response:
+[
+    {
+        "transferId": "27c63d3c-5cd9-4015-80b5-aeefb361bf5b",
+        "filename": "story.txt",
+        "fileSize": 3358,
+        "checksum": "05fbe7c454f8b78222c45464eec5b7f7a31aead2ab7da96af5cf2c4c02e08500",
+        "direction": "SEND",
+        "status": "COMPLETED",
+        "transferredBytes": 3358,
+        "startedAt": 1796320070476,
+        "completedAt": 1796320070484,
+        "errorMessage": null
+    }
+]
+• GET /api/transfers/{transferId}
+{
+  "transferId": "adb4b798-9221-4c56-a115-7b3432578d15",
+  "filename": "story.txt",
+  "fileSize": 3358,
+  "checksum": "05fbe7c454f8b78222c45464eec5b7f7a31aead2ab7da96af5cf2c4c02e08500",
+  "direction": "SEND",
+  "status": "COMPLETED",
+  "transferredBytes": 3358,
+  "startedAt": 1796320441032,
+  "completedAt": 1796320441035,
+  "errorMessage": null
+}
+• POST /api/transfers/send
+example body:
+  {
+    "peerInstanceId": "manual:10.160.133.203:9090",
+    "sourcePath": "/home/Hafeez/story.txt"
+  }
+• POST /api/transfers/{transferId}/cancel
+ 
+  Example send request:
+ 
+  {
+    "peerInstanceId": "peer-instance-id",
+    "sourcePath": "/absolute/path/to/file.pdf"
+  }
+ 
+  The send endpoint returns 202 Accepted; it queues the transfer and does not claim completion.
+ 
+  Main additions are under transfer, plus TransferController.java. Configuration is in application.properties.
+ 
+  Verified:
+ 
+  ./mvnw test -q
+  ./mvnw package -q -DskipTests
+ 
+  To test two instances locally:
+ 
+  ./mvnw spring-boot:run
+  ./mvnw spring-boot:run -Dspring-boot.run.arguments="--server.port=8081"
+ 
+  The second instance will use a fallback TCP port if 9090 is occupied. Allow UDP 9876 and TCP 9090–9099 through local firewalls.
+  This MVP has no authentication or TLS; those remain deferred.
+ 
+  Worked for 6m 33s • 11:08 PM                                                                                                      
+
+

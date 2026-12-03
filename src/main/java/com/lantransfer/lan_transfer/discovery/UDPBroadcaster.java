@@ -3,6 +3,7 @@ package com.lantransfer.lan_transfer.discovery;
 import tools.jackson.databind.ObjectMapper;
 import com.lantransfer.lan_transfer.config.DiscoveryConfig;
 import com.lantransfer.lan_transfer.model.BeaconMessage;
+import com.lantransfer.lan_transfer.transfer.TcpFileServer;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
@@ -20,11 +21,13 @@ public class UDPBroadcaster {
 
     private final ObjectMapper objectMapper;
     private final DiscoveryConfig config;
+    private final TcpFileServer tcpFileServer;
     private final String instanceId = UUID.randomUUID().toString();
 
-    public UDPBroadcaster(ObjectMapper objectMapper, DiscoveryConfig config) {
+    public UDPBroadcaster(ObjectMapper objectMapper, DiscoveryConfig config, TcpFileServer tcpFileServer) {
         this.objectMapper = objectMapper;
         this.config = config;
+        this.tcpFileServer = tcpFileServer;
     }
 
     public String getInstanceId() {
@@ -37,8 +40,9 @@ public class UDPBroadcaster {
             return;
         }
         try {
+            if (tcpFileServer.getBoundPort() < 1) return;
             BeaconMessage beacon = new BeaconMessage(instanceId, localHostname(),
-                    config.getTransfer().getTcpPort(), config.getProtocol().getVersion());
+                    tcpFileServer.getBoundPort(), config.getProtocol().getVersion());
             byte[] payload = objectMapper.writeValueAsBytes(beacon);
             InetAddress address = InetAddress.getByName(config.getDiscovery().getBroadcastAddress());
             DatagramPacket packet = new DatagramPacket(payload, payload.length, address,

@@ -1,0 +1,359 @@
+# Module 2: File Transfer & Binary Protocol Module (TCP Layer)
+
+You are continuing development of my **Offline-First LAN File Transfer System**.
+
+Module 1 (UDP Peer Discovery) has already been implemented and tested at the local process level. It includes:
+- UDP peer discovery and beacon broadcasting.
+- Peer registry with expiration.
+- REST endpoints for listing and manually registering peers.
+- WebSocket peer updates.
+- Configurable application properties.
+- Unit and integration tests.
+
+Now implement **Module 2: File Transfer & Binary Protocol Module (TCP Layer)**.
+
+## 1. Existing Technology Stack
+
+Preserve the existing project configuration:
+- Java 25
+- Spring Boot 4
+- Maven
+- Jackson 3, compatible with Spring Boot 4
+- Existing package structure and naming conventions
+- Existing UDP discovery module
+
+Do not downgrade or replace dependencies or versions. Inspect the existing codebase before making changes.
+
+Use Java's standard networking APIs:
+- `ServerSocket`
+- `Socket`
+- `InputStream`
+- `OutputStream`
+- `BufferedInputStream`
+- `BufferedOutputStream`
+- `DataInputStream`
+- `DataOutputStream`
+- `ExecutorService`
+
+Do not use WebFlux, Netty, cloud storage, or external file-transfer services.
+
+## 2. TCP Server
+
+Implement a TCP server that:
+
+1. Listens on the configured TCP port (default `9090`).
+2. Supports fallback ports `9091` through `9099` if the preferred port is unavailable.
+3. Uses a managed, bounded executor to handle multiple incoming connections concurrently.
+4. Accepts incoming file-transfer requests.
+5. Handles each connection independently.
+6. Uses try-with-resources to close sockets and streams safely.
+7. Shuts down cleanly when the Spring Boot application stops.
+8. Exposes the actual bound TCP port so UDP discovery advertises the correct port.
+
+Do not create unmanaged threads or an unbounded thread pool.
+
+## 3. Binary Protocol
+
+Implement a clear, versioned binary protocol for transferring files.
+
+Use the following frame structure:
+
+| Field | Type | Description |
+|---|---|---|
+| Magic bytes | 4 bytes | ASCII `LANF` |
+| Protocol version | 1 byte | Initial version: `1` |
+| Filename length | 4 bytes | Integer, big-endian |
+| Filename | Variable | UTF-8 encoded filename |
+| File size | 8 bytes | Long, big-endian |
+| File payload | Variable | Raw file bytes |
+
+Important:
+- Use `DataInputStream` and `DataOutputStream` for structured fields.
+- Use UTF-8 explicitly.
+- Use big-endian encoding.
+- Do not read the entire file into memory.
+- Stream the payload in chunks using a buffer of 64 KiB.
+- Handle partial reads and writes correctly.
+- Validate magic bytes and protocol version before accepting payload data.
+- Reject negative or unreasonable filename lengths.
+- Reject negative file sizes.
+- Set configurable maximum file size and filename length limits.
+- Do not trust the filename received from another peer.
+
+Create a dedicated protocol reader/writer abstraction rather than mixing protocol parsing into socket-handling code.
+
+## 4. File Receiver
+
+Implement a file receiver that:
+
+1. Receives the binary protocol frame.
+2. Validates all metadata before creating a file.
+3. Saves incoming files into a configurable download directory.
+4. Uses safe path resolution to prevent directory traversal.
+5. Rejects filenames containing path traversal or invalid path components.
+6. Prevents accidental overwriting of existing files. Generate a unique destination filename when necessary.
+7. Streams the incoming payload directly to disk.
+8. Calculates SHA-256 while receiving the file.
+9. Verifies that exactly the declared number of bytes were received.
+10. Deletes incomplete or invalid partial files when a transfer fails.
+11. Returns a structured transfer result containing transfer ID, filename, file size, checksum, status, and timestamps.
+
+Never use `Files.readAllBytes()` for file payloads.
+
+## 5. File Sender
+
+Implement a file sender that:
+
+1. Accepts a selected local file and a discovered peer.
+2. Validates that the source file exists and is a regular readable file.
+3. Opens a TCP connection to the peer's IP address and advertised TCP port.
+4. Sends the protocol header and metadata.
+5. Streams the file in 64 KiB chunks.
+6. Calculates SHA-256 while sending.
+7. Reports transfer progress.
+8. Handles connection failures, timeouts, and interrupted transfers.
+9. Closes resources safely.
+10. Returns a structured transfer result.
+
+Do not load the entire file into memory.
+
+## 6. Transfer Management
+
+Create a transfer manager responsible for coordinating sending and receiving.
+
+Requirements:
+- Support at least 5 concurrent transfers.
+- Use a bounded executor.
+- Assign a unique transfer ID to every transfer.
+- Track transfer direction: `SEND` or `RECEIVE`.
+- Track status: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `FAILED`, or `CANCELLED`.
+- Track filename, total bytes, transferred bytes, start time, completion time, and error message.
+- Calculate transfer progress as a percentage.
+- Avoid race conditions when multiple transfers update their status.
+- Do not block Spring Boot request-handling threads during file transfers.
+
+## 7. REST API
+
+Implement REST endpoints using the existing Spring MVC architecture.
+
+Suggested endpoints:
+
+- `GET /api/transfers` — list all transfers.
+- `GET /api/transfers/{transferId}` — get transfer details.
+- `POST /api/transfers/send` — start sending a file to a peer.
+- `POST /api/transfers/{transferId}/cancel` — request cancellation.
+
+For file sending:
+- Use a multipart request containing the file and target peer information, or use an appropriate server-side file reference if the existing project architecture requires it.
+- Validate all request parameters.
+- Return `202 Accepted` when a transfer is successfully queued.
+- Return meaningful 400, 404, or 409 responses where appropriate.
+- Do not claim that a transfer has completed merely because it has been queued.
+
+Keep controllers thin. Put business logic in services.
+
+## 8. WebSocket Progress Updates
+
+Reuse the existing WebSocket infrastructure.
+
+Publish transfer updates to:
+
+`/topic/transfers`
+
+Send events when:
+- A transfer is created.
+- A transfer starts.
+- Progress changes.
+- A transfer completes.
+- A transfer fails.
+- A transfer is cancelled.
+
+Use structured event DTOs. Do not expose internal exceptions, filesystem paths, or sensitive information in WebSocket messages.
+
+Avoid publishing an event for every individual byte or tiny chunk. Throttle progress updates appropriately.
+
+## 9. Configuration
+
+Add configuration properties using the existing configuration approach.
+
+Include:
+- Preferred TCP port: `9090`
+- Fallback port range: `9091–9099`
+- Transfer buffer size: `65536`
+- Maximum concurrent transfers: at least `5`
+- Connection timeout
+- Socket read timeout
+- Maximum file size
+- Maximum filename length
+- Download directory
+- Progress update interval
+
+Use sensible defaults and validate configuration values at startup.
+
+The UDP discovery module must advertise the actual TCP port selected by the TCP server, not simply the preferred configured port.
+
+## 10. Error Handling and Reliability
+
+Handle at least:
+- TCP connection refused.
+- Connection timeout.
+- Peer disconnect during transfer.
+- Invalid magic bytes.
+- Unsupported protocol version.
+- Invalid filename length.
+- Invalid file size.
+- File too large.
+- Invalid filename or path traversal attempt.
+- Insufficient disk space or file write failure.
+- Partial file transfer.
+- Checksum calculation failure.
+- Transfer cancellation.
+- Executor saturation.
+
+Use meaningful custom exceptions where appropriate.
+
+Ensure partial files are cleaned up after failures. Do not silently mark failed transfers as completed.
+
+## 11. Testing
+
+Write tests for:
+
+### Binary Protocol
+- Correct header serialization.
+- Correct header deserialization.
+- Correct filename encoding.
+- Correct file-size encoding.
+- Invalid magic bytes.
+- Unsupported protocol version.
+- Invalid filename length.
+- Negative file size.
+- Truncated header.
+
+### File Transfer
+- Successful transfer between two local TCP sockets.
+- Empty file.
+- Large file.
+- Filename collision.
+- SHA-256 checksum equality.
+- Interrupted connection.
+- Incomplete payload cleanup.
+- Path traversal rejection.
+
+### Transfer Manager
+- Transfer creation.
+- Progress updates.
+- Completion and failure states.
+- Cancellation.
+- Concurrent transfers.
+- Executor saturation.
+
+### TCP Server
+- Server startup.
+- Port fallback.
+- Multiple simultaneous connections.
+- Clean shutdown.
+
+Use temporary directories for filesystem tests. Tests must not depend on the internet or another physical device.
+
+## 12. Architecture and Code Quality
+
+Keep responsibilities separated. Suggested components:
+
+- `TcpFileServer`
+- `TcpConnectionHandler`
+- `BinaryProtocolReader`
+- `BinaryProtocolWriter`
+- `TransferHeader`
+- `FileSender`
+- `FileReceiver`
+- `TransferManager`
+- `TransferService`
+- `TransferController`
+- `TransferProgressEvent`
+- `TransferResult`
+- `TransferStatus`
+- `TransferDirection`
+- Configuration properties classes
+
+Adapt names to the existing codebase if equivalent classes already exist. Do not duplicate existing functionality.
+
+Use constructor injection, clear interfaces, meaningful logging, and appropriate Java 25 language features only where they improve clarity.
+
+## 13. Security Requirements
+
+For this MVP:
+- Bind the TCP server to the appropriate LAN interfaces as configured.
+- Do not expose the server unnecessarily to public networks.
+- Sanitize every received filename.
+- Prevent directory traversal.
+- Enforce file-size limits.
+- Apply connection and read timeouts.
+- Limit concurrent connections and transfers.
+- Do not execute received files.
+- Do not trust peer-provided metadata.
+
+Document that authentication and TLS encryption are deferred to a later security module. Do not claim that this MVP provides encrypted or authenticated transfers.
+
+## 14. Integration With Module 1
+
+Before implementing:
+1. Inspect the existing UDP discovery code.
+2. Identify the peer model and registry APIs.
+3. Identify how the application currently advertises its TCP port.
+4. Identify the existing WebSocket configuration and event conventions.
+5. Reuse existing classes wherever possible.
+
+Ensure:
+- Discovered peers can be selected as transfer targets.
+- The TCP server's actual port is advertised through UDP beacons.
+- Existing `/api/peers` endpoints continue working.
+- Existing `/ws` and `/topic/peers` functionality is not broken.
+- Transfer events are published to `/topic/transfers`.
+
+Do not rewrite Module 1.
+
+## 15. Implementation Workflow
+
+Follow this order:
+
+1. Inspect the existing repository and summarize its current architecture.
+2. Identify integration points with Module 1.
+3. Implement configuration and protocol DTOs.
+4. Implement binary protocol reader/writer.
+5. Implement TCP server and connection handling.
+6. Implement file receiver.
+7. Implement file sender.
+8. Implement transfer manager and progress tracking.
+9. Implement REST endpoints.
+10. Implement WebSocket progress events.
+11. Add comprehensive tests.
+12. Run the full test suite.
+13. Run Maven package verification.
+
+After implementation, execute:
+
+`./mvnw test -q`
+
+Then:
+
+`./mvnw package -q -DskipTests`
+
+Fix all compilation and test failures.
+
+## 16. Final Report
+
+When finished, provide:
+
+1. Summary of implemented functionality.
+2. Files and classes created or modified.
+3. REST endpoint list with example request bodies.
+4. Configuration properties added.
+5. Test cases executed and their results.
+6. Maven build results.
+7. Exact commands to run the application.
+8. A manual testing procedure using two application instances on the same laptop.
+9. Any known limitations or incomplete features.
+
+Do not merely generate a plan or pseudocode. Implement the working module in the existing repository.
+
+Do not modify unrelated files or remove existing functionality.
