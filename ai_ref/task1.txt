@@ -1,0 +1,332 @@
+
+# Task: Implement Complete Peer-to-Peer UDP Discovery Module
+
+You are a senior Java networking engineer. Implement the complete Peer-to-Peer Device Discovery Module for my Offline-First LAN File Transfer System.
+
+## 1. Existing Technology Stack
+
+Use these exact versions and technologies
+
+IMPORTANT:
+
+- Inspect the existing `pom.xml` before making changes.
+- Use APIs compatible with Spring Boot 4 and Java 25.
+- Do not introduce unnecessary dependencies.
+
+## 2. Objective
+
+Implement a fully functional automatic peer discovery system that allows multiple instances of this application running on different devices connected to the same local network (Wi-Fi, Ethernet, or mobile hotspot) to discover one another automatically.
+
+The system must work without internet connectivity.
+
+Use UDP broadcast for device discovery. Do NOT use third-party discovery libraries, cloud services, or external servers.
+
+## 3. Functional Requirements
+
+### FR-1: Automatic UDP Beacon Broadcasting
+
+Implement `UDPBroadcaster.java`.
+
+Requirements:
+
+1. Broadcast a UDP beacon every 3 seconds.
+2. Use broadcast address `255.255.255.255`.
+3. Use UDP port `9876`.
+4. Enable broadcast using `DatagramSocket.setBroadcast(true)`.
+5. Generate a unique UUID when the application starts.
+6. Each beacon must contain the following JSON structure:
+
+{
+"instanceId": "UUID",
+"hostname": "DEVICE_HOSTNAME",
+"tcpPort": 9090,
+"version": "1.0"
+}
+
+7. The TCP port must come from application configuration, not be hardcoded throughout the codebase.
+8. Broadcast using a background thread or managed scheduled executor.
+9. Gracefully shut down the broadcasting task when Spring Boot stops.
+10. Handle network failures without crashing the application.
+
+### FR-2: Passive UDP Beacon Listening
+
+Implement `UDPListener.java`.
+
+Requirements:
+
+1. Listen continuously on UDP port `9876`.
+2. Configure socket reuse correctly BEFORE binding the socket.
+3. Use `DatagramSocket` with `setReuseAddress(true)`.
+4. Receive incoming UDP datagrams continuously.
+5. Decode incoming JSON beacon messages.
+6. Validate all required fields:
+   - instanceId
+   - hostname
+   - tcpPort
+   - version
+7. Validate the TCP port range (1–65535).
+8. Ignore packets originating from the application's own instanceId.
+9. Ignore malformed JSON packets without terminating the listener.
+10. Ignore incompatible protocol versions.
+11. Handle socket closure gracefully during application shutdown.
+12. Avoid blocking the Spring Boot startup process.
+
+### FR-3: PeerNode Model
+
+Create `PeerNode.java`.
+
+Fields:
+
+- `String instanceId`
+- `String hostname`
+- `String ipAddress`
+- `int tcpPort`
+- `String version`
+- `long lastSeenTimestamp`
+
+Use appropriate constructors, getters, and setters or Java records where suitable.
+
+### FR-4: Dynamic Peer Registry
+
+Implement `PeerRegistry.java`.
+
+Requirements:
+
+1. Maintain peers using:
+
+   `ConcurrentHashMap<String, PeerNode>`
+
+2. Use instanceId as the unique key.
+
+3. When a new peer is discovered, register it.
+
+4. When an existing peer sends another beacon, update its lastSeenTimestamp and endpoint information.
+
+5. Do not create duplicate peer entries.
+
+6. Maintain accurate peer IP addresses using the source IP of the received UDP datagram, NOT the IP address provided in the JSON payload.
+
+7. Implement peer lookup and retrieval methods.
+
+8. Provide thread-safe peer removal.
+
+9. Expose the current discovered peers to the application layer.
+
+### FR-5: Automatic Peer Expiration
+
+Implement a scheduled cleanup task.
+
+Requirements:
+
+1. Execute every 2 seconds.
+2. Remove peers whose lastSeenTimestamp is older than 10 seconds.
+3. Broadcast a peer removal event whenever a peer expires.
+4. Ensure the cleanup process is thread-safe.
+5. Avoid removing peers that have recently sent a beacon.
+
+### FR-6: Manual Peer Connection Fallback
+
+Implement a REST endpoint that allows a user to manually register or initiate a connection to a peer using:
+
+- IP address
+- TCP port
+
+Endpoint:
+
+POST `/api/peers/connect`
+
+Example request:
+
+{
+"ipAddress": "192.168.1.105",
+"tcpPort": 9090
+}
+
+Requirements:
+
+1. Validate the IP address and port.
+2. Register the manually specified peer or pass the endpoint to the existing connection layer if one exists.
+3. Do not falsely report that a TCP connection succeeded merely because an IP address was registered.
+4. Return meaningful HTTP status codes and JSON responses.
+5. Keep the implementation compatible with future TCP transfer functionality.
+
+Also implement:
+
+GET `/api/peers`
+
+This endpoint must return all currently discovered peers.
+
+### FR-7: WebSocket UI Notifications
+
+Integrate peer discovery events with the existing WebSocket/STOMP architecture.
+
+Use these destinations:
+
+- `/topic/peers`
+
+Publish events when:
+
+1. A new peer is discovered.
+2. An existing peer's endpoint information changes, if applicable.
+3. A peer expires and is removed.
+
+Example event:
+
+{
+"eventType": "PEER_DISCOVERED",
+"peer": {
+"instanceId": "UUID",
+"hostname": "LAPTOP",
+"ipAddress": "192.168.1.105",
+"tcpPort": 9090,
+"version": "1.0"
+}
+}
+
+Use Spring's `SimpMessagingTemplate` if the existing WebSocket configuration supports it.
+
+Do not create duplicate WebSocket configurations if one already exists.
+
+## 4. Architecture and Code Organization
+
+Follow the existing project structure. If these packages do not exist, create them:
+
+discovery/
+UDPBroadcaster.java
+UDPListener.java
+PeerRegistry.java
+PeerDiscoveryService.java
+
+model/
+PeerNode.java
+BeaconMessage.java
+PeerEvent.java
+
+controller/
+PeerController.java
+
+config/
+DiscoveryConfig.java
+
+Keep responsibilities separated:
+
+- UDPBroadcaster: Sends discovery beacons.
+- UDPListener: Receives and parses beacons.
+- PeerRegistry: Maintains discovered peers.
+- PeerDiscoveryService: Coordinates discovery lifecycle.
+- PeerController: Exposes REST endpoints.
+- PeerEvent: Represents peer discovery and removal notifications.
+
+Use constructor-based dependency injection.
+
+Use Spring lifecycle management (`@PostConstruct`, `@PreDestroy`, or appropriate Spring-managed lifecycle mechanisms) and avoid unmanaged threads.
+
+Use `@Scheduled` where appropriate for beacon broadcasting and peer expiration. Enable scheduling only if it is not already enabled.
+
+## 5. Application Configuration
+
+Add appropriate configuration properties to `application.properties`:
+
+lan.discovery.enabled=true
+lan.discovery.udp-port=9876
+lan.discovery.broadcast-address=255.255.255.255
+lan.discovery.broadcast-interval=3000
+lan.discovery.peer-timeout=10000
+lan.discovery.cleanup-interval=2000
+lan.transfer.tcp-port=9090
+lan.protocol.version=1.0
+
+Use `@ConfigurationProperties` instead of scattering hardcoded values across classes.
+
+## 6. Important Networking Considerations
+
+Pay particular attention to:
+
+- Multiple application instances on the same LAN.
+- UDP socket binding and address reuse.
+- Correct broadcast socket configuration.
+- Graceful handling of network interface changes.
+- Avoiding self-discovery.
+- Preventing duplicate peers.
+- Thread safety.
+- Socket resource cleanup.
+- Devices joining or leaving the network.
+- Firewall restrictions.
+- Mobile hotspot and Wi-Fi network compatibility.
+
+Do not assume UDP broadcast is guaranteed to work on every network.
+
+The manual IP endpoint must remain available as a fallback.
+
+Do not implement multicast DNS, NAT traversal, cloud discovery, or relay servers. These are outside the current MVP scope.
+
+## 7. Testing Requirements
+
+Create unit and integration tests using JUnit 5.
+
+Test the following:
+
+1. Beacon JSON serialization.
+2. Beacon JSON deserialization.
+3. Invalid beacon rejection.
+4. Protocol version validation.
+5. Self-discovery suppression.
+6. New peer registration.
+7. Existing peer update without duplication.
+8. Correct source IP registration.
+9. Peer expiration after 10 seconds.
+10. Peer cleanup without race conditions.
+11. Manual peer endpoint validation.
+12. REST endpoint responses.
+13. Graceful shutdown of UDP sockets and background tasks.
+
+Where practical, write an integration test using two discovery service instances with configurable UDP ports.
+
+Do not rely exclusively on unit tests that mock all socket behavior.
+
+## 8. Implementation Rules
+
+- First inspect the existing codebase and understand its package structure.
+- Reuse existing WebSocket configuration, models, and utilities wherever appropriate.
+- Do not overwrite existing working functionality.
+- Do not modify unrelated modules.
+- Do not implement TCP file transfer yet.
+- Do not implement clipboard synchronization yet.
+- Do not add a database.
+- Do not use hardcoded peer IP addresses.
+- Do not leave TODOs, placeholder methods, or pseudocode.
+- Handle exceptions properly.
+- Use meaningful logging with SLF4J.
+- Follow clean code principles and separation of concerns.
+- Ensure the implementation compiles with Java 25 and the existing Spring Boot 4 dependencies.
+
+## 9. Final Verification
+
+After implementation:
+
+1. Run Maven compilation.
+2. Run all relevant tests.
+3. Resolve compilation errors and test failures.
+4. Verify that the application starts successfully.
+5. Explain every newly created or modified file.
+6. Explain how UDP discovery works internally.
+7. Provide commands to run the application on two different devices.
+8. Explain how to verify that both devices discover each other.
+9. List any network/firewall permissions required.
+
+## 10. Definition of Done
+
+The module is considered complete only when:
+
+- Two instances running on different devices on the same LAN automatically discover each other.
+- Discovery beacons are transmitted every 3 seconds.
+- Discovered peers appear in the concurrent registry.
+- The UI receives peer discovery notifications.
+- Peers disappear automatically after 10 seconds without a beacon.
+- Manual IP registration works.
+- The REST API returns the current peer list.
+- Invalid packets do not crash the application.
+- The application shuts down without leaving background threads or sockets running.
+- All tests pass and the project builds successfully.
+
+Implement this module directly in my existing repository. Do not merely provide example code or an implementation plan.

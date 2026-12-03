@@ -1,0 +1,31 @@
+  • REST endpoints:
+      • GET /api/peers
+      • POST /api/peers/connect — returns 202 Accepted; it registers an endpoint but does not claim TCP connectivity.
+ 
+  • Central properties and managed listener executor: config
+ 
+  • Peer/beacon/event models: model
+ 
+  • WebSocket endpoint: /ws, subscribe to /topic/peers.
+ 
+  • Discovery properties in application.properties.
+ 
+  • Added Jackson 3 dependency compatible with Spring Boot 4 in pom.xml.
+ 
+  • Added focused serialization, listener, registry, expiration, and validation tests.
+ 
+  Verified successfully:
+ 
+  ./mvnw test -q
+  ./mvnw package -q -DskipTests
+ 
+  Run on two LAN devices:
+ 
+  ./mvnw spring-boot:run
+ 
+  Ensure UDP port 9876 is allowed inbound/outbound on each firewall; allow TCP 9090 too when transfer functionality is later added.
+  Each instance broadcasts every three seconds, learns peers from the sender IP address, and removes absent broadcast peers after
+  ten seconds.
+ 
+  Worked for 7m 26s • 10:29 PM                                                                                                      
+
