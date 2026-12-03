@@ -1,0 +1,38 @@
+Implemented Module 3: a responsive local dashboard at http://localhost:8080/dashboard (also /).
+
+Included:
+
+- Overview, Devices, File Transfers, Transfer History, and Settings views.
+- Live peer and transfer updates via /ws, /topic/peers, and /topic/transfers.
+- Native STOMP WebSocket client with reconnect and REST resynchronization.
+- Real peer list, status cards, transfer progress, cancellation, empty states, toasts, and manual peer registration.
+- Actual browser file upload flow through new POST /api/transfers/send-upload.
+  - Uploads are staged temporarily.
+  - Existing sender queues the staged file.
+  - Staged files are deleted after sending.
+  - Existing JSON /api/transfers/send remains unchanged.
+- New dashboard status endpoint: GET /api/dashboard/status.
+- Multipart upload limits set to 1 GB, with the existing configured transfer limit still enforced.
+- Dashboard HTTP/static-resource integration test.
+
+Main files:
+
+- DashboardController.java
+- TransferController.java
+- TransferService.java
+- dashboard.html
+- dashboard.css
+- dashboard.js
+- websocket.js
+
+Verified successfully:
+
+./mvnw test -q
+./mvnw package -q -DskipTests
+
+Start it with:
+
+./mvnw spring-boot:run
+
+Known limitation: transfers remain local-network only and are not authenticated or TLS-encrypted.
+  Worked for 5m 38s • 11:45 PM

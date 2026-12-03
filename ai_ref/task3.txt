@@ -1,0 +1,520 @@
+# Module 3: Local Web Dashboard & Real-Time UI
+
+You are continuing development of my existing project:
+
+**Offline-First LAN File Transfer System**
+
+Modules 1 and 2 are already implemented:
+
+### Module 1 — UDP Peer Discovery
+- UDP beacon broadcasting and listening.
+- Automatic peer discovery.
+- Peer registry and expiration.
+- Manual peer registration.
+- REST API for peer listing.
+- WebSocket peer updates.
+
+### Module 2 — TCP File Transfer & Binary Protocol
+- TCP server with port fallback.
+- Binary protocol using LANF magic bytes.
+- File sender and receiver.
+- Chunk-based streaming using 64 KiB buffers.
+- SHA-256 checksum calculation.
+- Concurrent transfer management.
+- Transfer progress tracking.
+- REST API for transfers.
+- WebSocket transfer events.
+- Files saved in the receiver's `downloads/` directory.
+
+Now implement:
+
+# MODULE 3 — LOCAL WEB DASHBOARD & REAL-TIME UI
+
+## 1. Existing Technology Stack
+
+Preserve the existing stack:
+- Java 25
+- Spring Boot 4
+- Maven
+- Spring MVC
+- Thymeleaf
+- Spring WebSocket
+- STOMP and SockJS, if already configured
+- Existing JavaScript and CSS architecture
+
+Do not downgrade dependencies or introduce unnecessary frontend frameworks.
+
+Do not replace the existing backend architecture.
+
+Inspect the repository before making changes.
+
+## 2. Dashboard Objective
+
+Create a clean, modern, responsive local web dashboard that allows users to:
+
+1. View the current device information.
+2. View discovered LAN peers.
+3. See whether peers are online or offline.
+4. Select a peer for file transfer.
+5. Select and send files.
+6. Monitor active transfers in real time.
+7. View completed and failed transfers.
+8. Cancel active transfers.
+9. View transfer details, including file size and SHA-256 checksum.
+10. Monitor the connection and WebSocket status.
+
+The dashboard must work entirely on the local network and must not depend on external cloud services.
+
+## 3. Dashboard Layout
+
+Create the following dashboard sections.
+
+### A. Sidebar Navigation
+
+Include:
+- Overview
+- Devices
+- File Transfers
+- Transfer History
+- Settings
+
+Use a clean sidebar with suitable icons.
+
+The navigation should work correctly and not be purely decorative.
+
+### B. Overview Page
+
+Display summary cards:
+
+- Current device hostname.
+- Local IP address.
+- TCP listening port.
+- Number of discovered peers.
+- Active transfers.
+- Completed transfers.
+- Failed transfers.
+
+Include:
+- Network connection status.
+- WebSocket connection status.
+- Recent transfer activity.
+
+All values must come from actual backend data.
+
+Do not hardcode sample values.
+
+### C. Connected Devices Page
+
+Display discovered peers in a clean card or table layout.
+
+For each peer, show:
+- Hostname.
+- IP address.
+- TCP port.
+- Peer instance ID.
+- Last-seen information.
+- Online/offline status.
+
+Actions:
+- Send file.
+- Refresh peers.
+- Manually connect/register a peer if supported by the existing backend.
+
+Use the existing endpoint:
+
+`GET /api/peers`
+
+Use the existing peer registration endpoint where appropriate.
+
+Do not treat manual registration as proof that a device is actually online.
+
+Update peer information when WebSocket events arrive.
+
+### D. File Transfer Page
+
+Create a functional file-transfer interface.
+
+Features:
+
+1. Peer selection dropdown populated from discovered peers.
+2. File selection using an HTML file input.
+3. Display selected filename.
+4. Display file size.
+5. Send File button.
+6. Transfer status feedback.
+
+Use the existing endpoint:
+
+`POST /api/transfers/send`
+
+Inspect the existing controller and request DTO before implementing the frontend request.
+
+The current backend example uses:
+
+```json
+{
+  "peerInstanceId": "peer-instance-id",
+  "sourcePath": "/absolute/path/to/file.pdf"
+}
+```
+
+IMPORTANT:
+
+Do not assume the browser can provide an arbitrary absolute filesystem path.
+
+A browser file input normally provides a browser-managed File object, not a trusted server-side absolute path.
+
+Inspect the current backend implementation and choose the correct integration:
+
+- If the backend accepts a server-side source path, provide a safe local file-selection mechanism or clearly explain that the path must be selected through the backend's supported mechanism.
+- If necessary, implement a multipart upload endpoint that stages the uploaded file temporarily and queues the existing sender service.
+- Ensure temporary files are cleaned up after the transfer.
+- Do not break the existing `/api/transfers/send` API.
+- Do not send a fake path from JavaScript.
+
+The user must be able to initiate an actual transfer from the dashboard.
+
+### E. Active Transfers Page
+
+Display active transfers in a table.
+
+Columns:
+- Filename.
+- Destination/source peer, if available.
+- Direction.
+- File size.
+- Transferred bytes.
+- Progress percentage.
+- Status.
+- Start time.
+- Actions.
+
+Show progress bars for active transfers.
+
+Possible statuses:
+- PENDING
+- IN_PROGRESS
+- COMPLETED
+- FAILED
+- CANCELLED
+
+Use real transfer data.
+
+### F. Transfer History Page
+
+Display previous transfers.
+
+Include:
+- Filename.
+- Direction.
+- File size.
+- SHA-256 checksum.
+- Status.
+- Start time.
+- Completion time.
+- Error message, if any.
+
+Allow users to inspect individual transfer details.
+
+Use:
+
+`GET /api/transfers`
+
+and:
+
+`GET /api/transfers/{transferId}`
+
+Provide useful empty states when there are no transfers.
+
+### G. Settings Page
+
+Display configurable information where available:
+
+- Local device name.
+- TCP port.
+- UDP discovery port.
+- Download directory.
+- Maximum concurrent transfers.
+- Application version.
+
+Do not expose sensitive server-side filesystem details unnecessarily.
+
+Do not introduce configuration controls that do not have backend support.
+
+## 4. Real-Time WebSocket Integration
+
+This is one of the most important requirements.
+
+Reuse the existing WebSocket configuration.
+
+Existing peer endpoint:
+
+`/ws`
+
+Peer topic:
+
+`/topic/peers`
+
+Transfer topic:
+
+`/topic/transfers`
+
+Use the existing STOMP/SockJS configuration.
+
+Implement frontend WebSocket subscriptions for both topics.
+
+### Peer events
+
+When a peer:
+- Appears.
+- Updates.
+- Disappears.
+- Expires.
+
+Update the device list and peer count without requiring a page refresh.
+
+### Transfer events
+
+When a transfer:
+- Is created.
+- Starts.
+- Progresses.
+- Completes.
+- Fails.
+- Is cancelled.
+
+Update the dashboard immediately.
+
+Progress bars must update using actual transferred-byte information.
+
+Avoid unnecessary full-page reloads.
+
+Implement:
+- WebSocket connection status.
+- Automatic reconnection.
+- Subscription restoration after reconnect.
+- Initial REST API synchronization after reconnect.
+- Graceful handling of malformed or missing event data.
+
+Do not generate fake progress values.
+
+## 5. Backend Integration
+
+Use existing REST endpoints wherever possible.
+
+Expected endpoints:
+
+| Method | Endpoint |
+|---|---|
+| GET | `/api/peers` |
+| POST | `/api/peers/connect` |
+| GET | `/api/transfers` |
+| GET | `/api/transfers/{transferId}` |
+| POST | `/api/transfers/send` |
+| POST | `/api/transfers/{transferId}/cancel` |
+
+Inspect actual endpoint request and response DTOs before writing frontend integration.
+
+If an endpoint differs from this specification, adapt the frontend to the existing implementation.
+
+Do not silently change working APIs.
+
+Only add new backend endpoints when genuinely required.
+
+Keep controllers thin and reuse existing services.
+
+## 6. Frontend Design Requirements
+
+Build a polished dashboard.
+
+Design direction:
+- Modern desktop application aesthetic.
+- Dark sidebar.
+- Light or dark main content area with consistent contrast.
+- Clear typography.
+- Subtle borders and shadows.
+- Consistent spacing.
+- Rounded cards.
+- Professional status indicators.
+- Responsive layout for laptop and mobile screens.
+
+Use:
+- HTML5
+- CSS3
+- JavaScript
+- Thymeleaf
+
+Avoid adding React, Angular, Vue, or another frontend framework unless the existing project already uses one.
+
+Use reusable CSS classes and JavaScript functions.
+
+Do not put all frontend logic into one enormous JavaScript file.
+
+Suggested structure:
+
+```text
+src/main/resources/
+├── templates/
+│   ├── dashboard.html
+│   ├── devices.html
+│   ├── transfers.html
+│   ├── history.html
+│   └── settings.html
+│
+└── static/
+    ├── css/
+    │   ├── dashboard.css
+    │   └── components.css
+    │
+    ├── js/
+    │   ├── dashboard.js
+    │   ├── peers.js
+    │   ├── transfers.js
+    │   └── websocket.js
+    │
+    └── images/
+```
+
+Adapt the structure if the repository already has an established frontend layout.
+
+## 7. User Experience
+
+Implement:
+
+- Loading indicators.
+- Empty states.
+- Error messages.
+- Success notifications.
+- Confirmation before cancellation.
+- File selection feedback.
+- Disabled states while requests are being processed.
+- Tooltips for important actions.
+- Human-readable file sizes.
+- Human-readable timestamps.
+- Accessible labels and keyboard navigation.
+
+Do not use browser alerts for normal notifications. Use dashboard toast notifications or inline messages.
+
+Handle API errors clearly.
+
+## 8. Security
+
+The dashboard is intended for local LAN use.
+
+Implement sensible safeguards:
+
+- Validate user inputs.
+- Avoid inserting untrusted peer names or filenames using unsafe `innerHTML`.
+- Use safe DOM updates.
+- Preserve Spring Security/CSRF configuration if present.
+- Handle CSRF tokens correctly for POST requests if CSRF protection is enabled.
+- Do not expose server filesystem paths unnecessarily.
+- Do not introduce public internet dependencies.
+- Do not claim authentication or encryption if they are not implemented.
+
+## 9. Testing
+
+Add tests where appropriate.
+
+### Backend tests
+- Dashboard route returns successfully.
+- Thymeleaf templates render.
+- Static resources load.
+- Existing REST endpoints remain functional.
+- Existing WebSocket configuration remains functional.
+- New upload endpoint works if implemented.
+- Invalid file upload is rejected.
+- Temporary files are cleaned up.
+
+### Frontend/manual verification
+Verify:
+- Dashboard loads.
+- Peer list loads from REST.
+- Peer WebSocket updates appear.
+- Transfer list loads.
+- Transfer progress updates in real time.
+- Completed transfers appear in history.
+- Cancellation works.
+- WebSocket reconnects after disconnect.
+- Dashboard works in both application instances.
+
+Do not make tests dependent on external internet services.
+
+## 10. Integration Rules
+
+Modules 1 and 2 are already implemented.
+
+Do not rewrite:
+- UDP discovery.
+- Peer registry.
+- TCP server.
+- Binary protocol.
+- File sender.
+- File receiver.
+- Transfer manager.
+
+Reuse the existing services and DTOs.
+
+Ensure:
+- Existing `/api/peers` still works.
+- Existing `/api/transfers` still works.
+- Existing `/ws` endpoint still works.
+- `/topic/peers` remains functional.
+- `/topic/transfers` remains functional.
+- Both application instances can access their own local dashboards.
+- No existing functionality regresses.
+
+## 11. Implementation Workflow
+
+Follow this exact workflow:
+
+1. Inspect the repository.
+2. Identify existing controllers, DTOs, services, WebSocket configuration, and properties.
+3. Identify the existing frontend implementation, if any.
+4. Explain the integration plan briefly.
+5. Implement the dashboard templates.
+6. Implement CSS styling and responsive layout.
+7. Implement JavaScript REST API integration.
+8. Implement WebSocket subscriptions and reconnection.
+9. Implement actual file-selection and sending workflow.
+10. Implement active transfer and history views.
+11. Implement cancellation.
+12. Add or update backend tests.
+13. Verify existing Module 1 and Module 2 functionality.
+14. Run the full test suite.
+15. Run Maven package verification.
+
+Execute:
+
+```bash
+./mvnw test -q
+./mvnw package -q -DskipTests
+```
+
+Fix all compilation and test failures.
+
+## 12. Final Report
+
+When finished, report:
+
+1. Dashboard pages implemented.
+2. New Java classes created or modified.
+3. Frontend files created or modified.
+4. REST APIs integrated.
+5. WebSocket topics integrated.
+6. How file selection and sending work.
+7. Test results.
+8. Maven build results.
+9. Exact application startup command.
+10. Dashboard URL.
+11. Any known limitations.
+
+Do not merely generate a plan or mockup.
+
+Implement a working dashboard connected to the actual backend.
+
+Do not use hardcoded demo data.
+
+Do not break Modules 1 and 2.
+
+Preserve Java 25 and Spring Boot 4.

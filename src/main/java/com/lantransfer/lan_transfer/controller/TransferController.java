@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/transfers")
@@ -39,6 +41,19 @@ public class TransferController {
   public ResponseEntity<Map<String, String>> send(@Valid @RequestBody SendTransferRequest request) {
     try {
       String id = service.queueSend(request.peerInstanceId(), request.sourcePath());
+      return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("transferId", id, "status", "PENDING"));
+    } catch (IllegalStateException e) {
+      return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+    } catch (IllegalArgumentException e) {
+      return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+    }
+  }
+
+  @PostMapping(path = "/send-upload", consumes = "multipart/form-data")
+  public ResponseEntity<Map<String, String>> sendUpload(@RequestParam String peerInstanceId,
+      @RequestParam MultipartFile file) {
+    try {
+      String id = service.queueUpload(peerInstanceId, file);
       return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("transferId", id, "status", "PENDING"));
     } catch (IllegalStateException e) {
       return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));

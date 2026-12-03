@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LAN Transfer</title><link rel="stylesheet" th:href="@{/css/dashboard.css}"></head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar"><div class="brand"><span class="brand-mark">↗</span> LAN Transfer</div>
+    <nav aria-label="Dashboard navigation">
+      <button class="nav-link active" data-view="overview">⌂ <span>Overview</span></button>
+      <button class="nav-link" data-view="devices">◉ <span>Devices</span></button>
+      <button class="nav-link" data-view="send">⇧ <span>File Transfers</span></button>
+      <button class="nav-link" data-view="history">▤ <span>Transfer History</span></button>
+      <button class="nav-link" data-view="settings">⚙ <span>Settings</span></button>
+    </nav>
+    <div class="connection"><span id="ws-indicator" class="dot offline"></span><span id="ws-status">Connecting…</span></div>
+  </aside>
+  <main class="main-content">
+    <header><div><p class="eyebrow">LOCAL NETWORK</p><h1 id="page-title">Overview</h1></div><button class="icon-button" id="refresh-button" title="Refresh dashboard data" aria-label="Refresh dashboard data">↻</button></header>
+    <div id="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <section class="view active" id="overview"><div class="hero"><div><p class="eyebrow">THIS DEVICE</p><h2 id="device-name">Loading device…</h2><p id="device-address" class="muted"></p></div><span class="status-pill online">Network ready</span></div>
+      <div class="summary-grid"><article class="stat-card"><span>TCP port</span><strong id="tcp-port">—</strong></article><article class="stat-card"><span>Discovered peers</span><strong id="peer-count">—</strong></article><article class="stat-card"><span>Active transfers</span><strong id="active-count">—</strong></article><article class="stat-card"><span>Completed</span><strong id="completed-count">—</strong></article><article class="stat-card"><span>Failed</span><strong id="failed-count">—</strong></article></div>
+      <section class="panel"><div class="panel-title"><h2>Recent activity</h2><button class="text-button" data-go="history">View all</button></div><div id="recent-transfers" class="empty">No transfer activity yet.</div></section>
+    </section>
+    <section class="view" id="devices"><div class="panel-title"><div><h2>Connected devices</h2><p class="muted">Peers announced on your local network.</p></div><button class="secondary-button" id="manual-peer-button">Add device</button></div><div id="peer-list" class="card-list"></div>
+      <dialog id="manual-peer-dialog"><form method="dialog" id="manual-peer-form"><h2>Register a device</h2><label>IP address<input id="manual-ip" required inputmode="text" placeholder="192.168.1.105"></label><label>TCP port<input id="manual-port" required type="number" min="1" max="65535" value="9090"></label><p class="muted">Registration does not verify that the device is online.</p><div class="dialog-actions"><button value="cancel" class="secondary-button">Cancel</button><button class="primary-button" value="default">Register</button></div></form></dialog>
+    </section>
+    <section class="view" id="send"><div class="transfer-heading"><div><p class="eyebrow">DIRECT DEVICE TRANSFER</p><h2>Send or receive files</h2><p class="muted">Files received from other devices are kept in your local downloads folder.</p></div><a class="secondary-button downloads-link" th:href="@{/downloads}">↓ Open downloads</a></div><div class="two-column"><section class="panel send-panel"><h2>Send a file</h2><p class="muted">Choose a discovered device and a file from this computer.</p><form id="upload-form"><label>Destination device<select id="peer-select" required><option value="">Select a device</option></select></label><label class="file-picker">Choose file<input id="file-input" type="file" required><span id="file-label">No file selected</span></label><p id="file-meta" class="muted"></p><button id="send-button" class="primary-button" type="submit">Send file</button></form></section><section class="panel transfer-help"><span class="help-icon">↔</span><h2>Transfer status</h2><div id="send-feedback" class="empty">Transfers will appear here after they are queued.</div></section></div></section>
+    <section class="view" id="history"><div class="panel-title"><div><h2>Transfers</h2><p class="muted">Live and previous transfer activity.</p></div></div><div class="table-wrap"><table><thead><tr><th>File</th><th>Direction</th><th>Progress</th><th>Status</th><th>Started</th><th>Action</th></tr></thead><tbody id="transfer-table"></tbody></table></div><div id="transfer-empty" class="empty">No transfers yet.</div></section>
+    <section class="view" id="settings"><section class="panel"><h2>Local configuration</h2><dl class="settings-list"><div><dt>TCP listening port</dt><dd id="setting-tcp">—</dd></div><div><dt>UDP discovery port</dt><dd id="setting-udp">—</dd></div><div><dt>Maximum concurrent transfers</dt><dd id="setting-concurrency">—</dd></div><div><dt>Protocol version</dt><dd id="setting-version">—</dd></div></dl><p class="muted">This local MVP does not provide authentication or encrypted transfers.</p></section></section>
+  </main>
+</div>
+<script th:src="@{/js/api.js}"></script><script th:src="@{/js/websocket.js}"></script><script th:src="@{/js/dashboard.js}"></script>
+</body></html>

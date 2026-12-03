@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Downloads · LAN Transfer</title><link rel="stylesheet" th:href="@{/css/dashboard.css}"></head>
+<body class="downloads-page"><main class="downloads-shell"><a class="back-link" th:href="@{/dashboard}">← Back to dashboard</a><div class="downloads-heading"><div><p class="eyebrow">RECEIVED FILES</p><h1>Downloads</h1><p class="muted">Files received from devices on your local network.</p></div><span class="folder-mark">↓</span></div>
+<section class="panel"><div th:if="${#lists.isEmpty(files)}" class="empty">No received files yet.</div><div th:unless="${#lists.isEmpty(files)}" class="download-list"><a class="download-row" th:each="file : ${files}" th:href="@{/downloads/{name}(name=${file.name})}"><span class="file-icon">↓</span><span class="download-name" th:text="${file.name}">file</span><span class="download-size" th:text="${file.size + ' bytes'}">0 bytes</span><span class="download-action">Download</span></a></div></section></main></body>
+</html>
