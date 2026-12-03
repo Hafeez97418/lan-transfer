@@ -36,3 +36,13 @@ Start it with:
 
 Known limitation: transfers remain local-network only and are not authenticated or TLS-encrypted.
   Worked for 5m 38s • 11:45 PM
+
+
+
+We built the LAN transfer app in three stages:
+
+- Added UDP peer discovery, peer registry, REST endpoints, and WebSocket peer updates.
+- Added TCP file transfers with a binary protocol, streaming, checksums, transfer tracking, and REST APIs.
+- Added a responsive dashboard with live peer/transfer updates, browser file uploads, and a Downloads page.
+
+We also fixed the missing dashboard CSS. Maven tests and packaging passed after the changes.

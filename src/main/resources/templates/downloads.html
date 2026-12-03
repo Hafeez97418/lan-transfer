@@ -1,6 +1,77 @@
 <!doctype html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Downloads · LAN Transfer</title><link rel="stylesheet" th:href="@{/css/dashboard.css}"></head>
-<body class="downloads-page"><main class="downloads-shell"><a class="back-link" th:href="@{/dashboard}">← Back to dashboard</a><div class="downloads-heading"><div><p class="eyebrow">RECEIVED FILES</p><h1>Downloads</h1><p class="muted">Files received from devices on your local network.</p></div><span class="folder-mark">↓</span></div>
-<section class="panel"><div th:if="${#lists.isEmpty(files)}" class="empty">No received files yet.</div><div th:unless="${#lists.isEmpty(files)}" class="download-list"><a class="download-row" th:each="file : ${files}" th:href="@{/downloads/{name}(name=${file.name})}"><span class="file-icon">↓</span><span class="download-name" th:text="${file.name}">file</span><span class="download-size" th:text="${file.size + ' bytes'}">0 bytes</span><span class="download-action">Download</span></a></div></section></main></body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Downloads · LAN Transfer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%233b63f5'/%3E%3Cpath d='M10 22 22 10M12 10h10v10' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" th:href="@{/css/dashboard.css}">
+  <script th:src="@{/js/theme.js}"></script>
+</head>
+<body class="downloads-page">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></symbol>
+  </defs>
+</svg>
+
+<main class="downloads-shell">
+  <a class="back-link" th:href="@{/dashboard}">
+    <svg class="ic" aria-hidden="true"><use href="#i-arrow-left"/></svg><span>Back to dashboard</span>
+  </a>
+
+  <header class="downloads-heading">
+    <div>
+      <p class="eyebrow">RECEIVED FILES</p>
+      <h1>Downloads</h1>
+      <p class="muted">Files received from devices on your local network.</p>
+    </div>
+    <span class="folder-mark"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg></span>
+  </header>
+
+  <section class="card downloads-card">
+    <div th:if="${#lists.isEmpty(files)}" class="empty-state">
+      <svg class="ic empty-icon" aria-hidden="true"><use href="#i-inbox"/></svg>
+      <h3>No received files yet</h3>
+      <p>When another device sends you a file, it will appear here.</p>
+    </div>
+
+    <th:block th:unless="${#lists.isEmpty(files)}">
+      <div class="downloads-tools">
+        <label class="search">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+          <span class="sr-only">Search received files</span>
+          <input id="download-search" type="search" placeholder="Search files" autocomplete="off">
+        </label>
+        <span class="download-count" id="download-count" aria-live="polite"></span>
+      </div>
+
+      <div class="download-list" id="download-list">
+        <a class="download-row" th:each="file : ${files}"
+           th:href="@{/downloads/{name}(name=${file.name})}"
+           th:attr="data-name=${file.name},data-bytes=${file.size}"
+           download>
+          <span class="file-icon"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></span>
+          <span class="download-name" th:text="${file.name}">file</span>
+          <span class="download-size" th:text="${file.size + ' bytes'}">0 bytes</span>
+          <span class="btn btn-secondary btn-sm">Download</span>
+        </a>
+      </div>
+
+      <div id="no-match" class="empty-state" hidden>
+        <svg class="ic empty-icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <h3>No matching files</h3>
+        <p>Try a different search term.</p>
+      </div>
+    </th:block>
+  </section>
+</main>
+
+<script th:src="@{/js/downloads.js}"></script>
+</body>
 </html>
